@@ -90,6 +90,41 @@ final class upgrade_dashboard_grid_test extends \advanced_testcase {
     }
 
     /**
+     * A block a theme asks for on every page (navigation, settings) is given no position: Boost
+     * never loads it, so a position would only hold an empty space open above the other blocks.
+     */
+    public function test_theme_required_blocks_get_no_position(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $page = $this->clear_site_default_page();
+        $systemcontext = context_system::instance();
+        $navigationid = $DB->insert_record('block_instances', (object) [
+            'blockname' => 'navigation',
+            'parentcontextid' => $systemcontext->id,
+            'showinsubcontexts' => 1,
+            'requiredbytheme' => 1,
+            'pagetypepattern' => '*',
+            'subpagepattern' => null,
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 0,
+            'configdata' => '',
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        $side = $this->getDataGenerator()->create_block('online_users', $this->instance_criteria($systemcontext, $page) + [
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 50,
+        ]);
+
+        $this->run_migration();
+
+        $this->assertFalse($DB->record_exists('block_positions', ['blockinstanceid' => $navigationid]));
+        // The block beside it starts at the top of its column, with no space held above it.
+        $this->assertEquals(0, $DB->get_field('block_positions', 'gridrow', ['blockinstanceid' => $side->id]));
+    }
+
+    /**
      * Legacy main and side-region stacks on the site default are migrated to the six-column grid.
      */
     public function test_legacy_regions_are_migrated(): void {

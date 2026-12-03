@@ -2417,9 +2417,14 @@ function upgrade_migrate_dashboard_blocks_to_grid(int $chunksize = 500): void {
     // say) would need a position row for every user who has a dashboard, for a block none of
     // them has arranged: it is given a default position clear of the others when the dashboard
     // is shown, which is saved with the layout the first time the user changes it.
+    // The blocks a theme asks for on every page (navigation and settings, which a long-lived
+    // site still holds for themes that show them) are left out: Boost never loads them, so a
+    // position given to one would only hold an empty space open on the site default. A theme
+    // which does load them gets the default position of any block without one.
     $blocksqlhead = "SELECT bi.id, bi.parentcontextid, bi.subpagepattern, bi.defaultregion, bi.defaultweight
                        FROM {block_instances} bi
-                      WHERE bi.parentcontextid ";
+                      WHERE bi.requiredbytheme = 0
+                        AND bi.parentcontextid ";
     $blocksqlmiddle = " AND bi.pagetypepattern IN (:pattern1, :pattern2, :pattern3, :pattern4)
                         AND (bi.subpagepattern IS NULL OR bi.subpagepattern ";
     // Every page type pattern which matches the dashboard's page type, my-index.
