@@ -414,6 +414,13 @@
     overflow: auto;
 }
 
+// Scrolling content with nothing focusable inside takes keyboard focus itself (see DashboardTile).
+// The ring is drawn inside the tile, whose own overflow would clip one drawn outside.
+.core-my-dashboard-tile__content:focus-visible {
+    outline: var(--mds-stroke-weight-md) solid var(--mds-focus-default);
+    outline-offset: calc(var(--mds-stroke-weight-md) * -1);
+}
+
 // Boost's full calendar page sets a fixed, tall day-cell height through a rule scoped to
 // "#region-main .maincalendar .calendarwrapper td > div" (calendar.scss). Classic block regions
 // never rendered inside #region-main, so that rule never reached a Calendar block; the dashboard

@@ -37363,6 +37363,11 @@ body.editing#page-course-learningoutcomes .activity-item:hover:not(:has(.activit
   overflow: auto;
 }
 
+.core-my-dashboard-tile__content:focus-visible {
+  outline: var(--mds-stroke-weight-md) solid var(--mds-focus-default);
+  outline-offset: calc(var(--mds-stroke-weight-md) * -1);
+}
+
 .core-my-dashboard-tile .maincalendar .calendarwrapper td > div {
   height: auto !important;
 }
