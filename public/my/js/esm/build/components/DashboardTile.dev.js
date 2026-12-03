@@ -19,6 +19,7 @@ import { NARROW_BLOCK_WIDTH } from "../layout";
 import { useString } from "../strings";
 import { htmlToText } from "../utils";
 import DashboardHandle from "./DashboardHandle";
+const FOCUSABLE_SELECTOR = 'a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable], [tabindex]:not([tabindex="-1"])';
 const tileClasses = /* @__PURE__ */ __name((block, state) => [
   "core-my-dashboard-tile",
   // Hidden through the standard menu: still shown while editing, muted, with Show on offer.
@@ -61,6 +62,7 @@ const DashboardTile = /* @__PURE__ */ __name(({
   const previousPosition = useRef(null);
   const positionAnimation = useRef(null);
   const [narrow, setNarrow] = useState(false);
+  const [scrollTarget, setScrollTarget] = useState(false);
   const moveInstructionsId = `core-my-dashboard-move-instructions-${block.id}`;
   const resizeInstructionsId = `core-my-dashboard-resize-instructions-${block.id}`;
   const titleText = useMemo(() => htmlToText(block.title), [block.title]);
@@ -79,12 +81,17 @@ const DashboardTile = /* @__PURE__ */ __name(({
     }
     const measure = /* @__PURE__ */ __name(() => {
       setNarrow(content.getBoundingClientRect().width < NARROW_BLOCK_WIDTH);
+      const overflows = content.scrollHeight > content.clientHeight || content.scrollWidth > content.clientWidth;
+      setScrollTarget(overflows && content.querySelector(FOCUSABLE_SELECTOR) === null);
     }, "measure");
     const observer = new ResizeObserver(measure);
     observer.observe(content);
+    const mutations = typeof MutationObserver === "undefined" ? null : new MutationObserver(measure);
+    mutations?.observe(content, { childList: true, subtree: true, characterData: true });
     measure();
     return () => {
       observer.disconnect();
+      mutations?.disconnect();
     };
   }, []);
   useEffect(() => {
@@ -144,17 +151,17 @@ const DashboardTile = /* @__PURE__ */ __name(({
         editing && /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV("span", { id: moveInstructionsId, className: "visually-hidden", children: labels.moveinstructions }, void 0, false, {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 239,
+            lineNumber: 254,
             columnNumber: 13
           }),
           /* @__PURE__ */ jsxDEV("span", { id: resizeInstructionsId, className: "visually-hidden", children: labels.resizeinstructions }, void 0, false, {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 240,
+            lineNumber: 255,
             columnNumber: 13
           })
         ] }, void 0, true, {
           fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-          lineNumber: 238,
+          lineNumber: 253,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("header", { className: "core-my-dashboard-tile__header", children: [
@@ -184,27 +191,27 @@ const DashboardTile = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-              lineNumber: 243,
+              lineNumber: 258,
               columnNumber: 25
             }
           ),
           /* @__PURE__ */ jsxDEV("h3", { className: "core-my-dashboard-tile__title", dangerouslySetInnerHTML: titleHtml }, void 0, false, {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 265,
+            lineNumber: 280,
             columnNumber: 13
           }),
           editing && /* @__PURE__ */ jsxDEV("div", { className: "core-my-dashboard-tile__actions", children: controlsHtml && /* @__PURE__ */ jsxDEV("div", { className: "core-my-dashboard-tile__menu", dangerouslySetInnerHTML: controlsHtml }, void 0, false, {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 270,
+            lineNumber: 285,
             columnNumber: 34
           }) }, void 0, false, {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 266,
+            lineNumber: 281,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-          lineNumber: 242,
+          lineNumber: 257,
           columnNumber: 9
         }),
         /* @__PURE__ */ jsxDEV(
@@ -212,13 +219,16 @@ const DashboardTile = /* @__PURE__ */ __name(({
           {
             ref: contentReference,
             className: `core-my-dashboard-tile__content block block_${block.name}`,
+            tabIndex: scrollTarget ? 0 : void 0,
+            role: scrollTarget ? "group" : void 0,
+            "aria-label": scrollTarget ? titleText : void 0,
             dangerouslySetInnerHTML: contentHtml
           },
           void 0,
           false,
           {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 273,
+            lineNumber: 288,
             columnNumber: 9
           }
         ),
@@ -248,12 +258,12 @@ const DashboardTile = /* @__PURE__ */ __name(({
           false,
           {
             fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-            lineNumber: 279,
+            lineNumber: 297,
             columnNumber: 13
           }
         ) }, void 0, false, {
           fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-          lineNumber: 278,
+          lineNumber: 296,
           columnNumber: 21
         })
       ]
@@ -262,7 +272,7 @@ const DashboardTile = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/my/js/esm/src/components/DashboardTile.tsx",
-      lineNumber: 223,
+      lineNumber: 238,
       columnNumber: 12
     }
   );

@@ -411,6 +411,34 @@ describe('core_my grid components', () => {
         expect(screen.getByText('Tile content')).toBeInTheDocument();
     });
 
+    it('lets the keyboard reach scrolling content that holds nothing focusable', () => {
+        const scrollHeight = jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(500);
+        const props = {
+            item: {id: 7, column: 0, row: 0, columns: 2, rows: 2},
+            labels,
+            icons,
+            editing: false,
+            showControls: false,
+            ...tileHandlers(),
+        };
+
+        const plain = render(<DashboardTile block={tileBlock()} {...props} />);
+        const scroller = plain.container.querySelector('.core-my-dashboard-tile__content');
+        expect(scroller).toHaveAttribute('tabindex', '0');
+        expect(scroller).toHaveAccessibleName('Useful links');
+        plain.unmount();
+
+        // A link inside already brings the keyboard, and the scroll position, into the content.
+        const linked = render(<DashboardTile block={tileBlock({content: '<a href="#">Tile link</a>'})} {...props} />);
+        expect(linked.container.querySelector('.core-my-dashboard-tile__content')).not.toHaveAttribute('tabindex');
+        linked.unmount();
+        scrollHeight.mockRestore();
+
+        // Content that fits has nothing to scroll.
+        const fitting = render(<DashboardTile block={tileBlock()} {...props} />);
+        expect(fitting.container.querySelector('.core-my-dashboard-tile__content')).not.toHaveAttribute('tabindex');
+    });
+
     it('renders the block title as the formatted HTML it is, and decodes it for accessible names', async() => {
         render(<DashboardTile
             block={tileBlock({title: 'Tom &amp; Jerry <em>weekly</em>'})}

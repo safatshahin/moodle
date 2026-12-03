@@ -58,6 +58,10 @@ type TileState = {
     isBumped: boolean;
 };
 
+/** What can take keyboard focus inside a block's content. */
+const FOCUSABLE_SELECTOR = 'a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls],'
+    + ' [contenteditable], [tabindex]:not([tabindex="-1"])';
+
 /**
  * The tile's class names for its current state.
  *
@@ -117,6 +121,7 @@ const DashboardTile = ({
     const previousPosition = useRef<DOMRect | null>(null);
     const positionAnimation = useRef<Animation | null>(null);
     const [narrow, setNarrow] = useState(false);
+    const [scrollTarget, setScrollTarget] = useState(false);
     const moveInstructionsId = `core-my-dashboard-move-instructions-${block.id}`;
     const resizeInstructionsId = `core-my-dashboard-resize-instructions-${block.id}`;
 
@@ -153,13 +158,23 @@ const DashboardTile = ({
 
         const measure = () => {
             setNarrow(content.getBoundingClientRect().width < NARROW_BLOCK_WIDTH);
+            // Content that scrolls inside the tile has to be reachable from the keyboard. When it
+            // holds something focusable, the browser scrolls it into view on focus; when it holds
+            // none (a long run of plain text, say), the scrolling element itself takes focus.
+            const overflows = content.scrollHeight > content.clientHeight || content.scrollWidth > content.clientWidth;
+            setScrollTarget(overflows && content.querySelector(FOCUSABLE_SELECTOR) === null);
         };
 
         const observer = new ResizeObserver(measure);
         observer.observe(content);
+        // A block may fill its content in after it mounts, which resizes nothing the observer
+        // above watches.
+        const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure);
+        mutations?.observe(content, {childList: true, subtree: true, characterData: true});
         measure();
         return () => {
             observer.disconnect();
+            mutations?.disconnect();
         };
     }, []);
 
@@ -273,6 +288,9 @@ const DashboardTile = ({
         <div
             ref={contentReference}
             className={`core-my-dashboard-tile__content block block_${block.name}`}
+            tabIndex={scrollTarget ? 0 : undefined}
+            role={scrollTarget ? 'group' : undefined}
+            aria-label={scrollTarget ? titleText : undefined}
             dangerouslySetInnerHTML={contentHtml}
         />
         {editing && <footer className='core-my-dashboard-tile__dashboard-footer'>

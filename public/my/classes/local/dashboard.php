@@ -543,7 +543,7 @@ final class dashboard {
      * @return array Layout items (id, column, row, columns, rows), or [] if not cheaply knowable.
      */
     public static function get_skeleton_layout(bool $sitedefault): array {
-        global $CFG, $DB, $USER;
+        global $CFG, $DB, $PAGE, $USER;
 
         require_once($CFG->dirroot . '/my/lib.php');
 
@@ -566,6 +566,25 @@ final class dashboard {
             SQL_PARAMS_NAMED,
             'pattern',
         );
+        // Only the blocks block_manager::load_blocks() would go on to show count: a block the
+        // theme asks for on every page (navigation, settings) is loaded only by a theme that
+        // names it, and a hidden block only for someone who is editing. Counting any other would
+        // draw a placeholder for a tile that never arrives.
+        $requiredbytheme = $PAGE->blocks->get_required_by_theme_block_types();
+        $themesql = 'bi.requiredbytheme = 0';
+        $themeparams = [];
+        if ($requiredbytheme) {
+            [$inrequired, $inparams] = $DB->get_in_or_equal($requiredbytheme, SQL_PARAMS_NAMED, 'required');
+            [$notinrequired, $notinparams] = $DB->get_in_or_equal($requiredbytheme, SQL_PARAMS_NAMED, 'notrequired', false);
+            $themesql = "((bi.blockname {$inrequired} AND bi.requiredbytheme = 1)
+                           OR (bi.blockname {$notinrequired} AND bi.requiredbytheme = 0))";
+            $themeparams = $inparams + $notinparams;
+        }
+        $capability = $sitedefault ? 'moodle/my:configsyspages' : 'moodle/my:manageblocks';
+        $editing = !empty($USER->editing) && has_capability($capability, $context)
+            && ($sitedefault || (empty($CFG->forcedefaultmymoodle) && !isguestuser()));
+        $visiblesql = $editing ? '' :
+            'AND (bp.visible = 1 OR bp.visible IS NULL) AND (bs.visible = 1 OR bs.visible IS NULL)';
         $sql = "SELECT bi.id AS blockinstanceid,
                        COALESCE(bp.gridcolumn, bs.gridcolumn) AS gridcolumn,
                        COALESCE(bp.gridrow, bs.gridrow) AS gridrow,
@@ -584,7 +603,9 @@ final class dashboard {
                    AND bs.subpage = :systemsubpage
                  WHERE bi.parentcontextid IN (:parentcontextid, :systemparentcontextid)
                    AND bi.pagetypepattern {$inpatterns}
-                   AND (bi.subpagepattern IS NULL OR bi.subpagepattern = :instancesubpage)";
+                   AND (bi.subpagepattern IS NULL OR bi.subpagepattern = :instancesubpage)
+                   AND {$themesql}
+                       {$visiblesql}";
         $params = [
             'contextid' => $context->id,
             'pagetype' => 'my-index',
@@ -595,7 +616,7 @@ final class dashboard {
             'parentcontextid' => $context->id,
             'systemparentcontextid' => $systemcontext->id,
             'instancesubpage' => (string) $mypage->id,
-        ] + $patternparams;
+        ] + $patternparams + $themeparams;
         $rows = $DB->get_records_sql($sql, $params);
 
         $layout = [];
@@ -754,14 +775,15 @@ final class dashboard {
         self::validate_layout($layout, $instances);
 
         $transaction = $DB->start_delegated_transaction();
+        // The page's existing positions, read once and keyed by block instance.
+        $positions = $DB->get_records('block_positions', [
+            'contextid' => $context->id,
+            'pagetype' => 'my-index',
+            'subpage' => (string) $mypage->id,
+        ], '', 'blockinstanceid, id, visible, region, weight');
         foreach ($layout as $item) {
             $instance = $instances[$item['id']]->instance;
-            $position = $DB->get_record('block_positions', [
-                'blockinstanceid' => $item['id'],
-                'contextid' => $context->id,
-                'pagetype' => 'my-index',
-                'subpage' => (string) $mypage->id,
-            ]);
+            $position = $positions[$item['id']] ?? null;
             if (!$position) {
                 $position = (object) [
                     'blockinstanceid' => $item['id'],

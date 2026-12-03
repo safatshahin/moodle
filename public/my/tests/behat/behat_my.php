@@ -126,6 +126,19 @@ class behat_my extends behat_base {
     }
 
     /**
+     * Put a Text block holding far more plain text than its tile has room for on a user's own
+     * dashboard, with nothing focusable in it.
+     *
+     * @Given the dashboard of :username has a text block :title with long plain text
+     * @param string $username The user's username.
+     * @param string $title The block title.
+     */
+    public function the_dashboard_of_user_has_a_long_text_block(string $username, string $title): void {
+        $paragraph = '<p>' . str_repeat('Plain text which takes up room in the tile. ', 20) . '</p>';
+        $this->the_dashboard_of_user_has_a_text_block($username, $title, str_repeat($paragraph, 12));
+    }
+
+    /**
      * Assert the state of the page-level dashboard editing switch.
      *
      * @Then the dashboard edit mode switch should be :state

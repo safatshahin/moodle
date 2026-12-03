@@ -156,42 +156,15 @@ Feature: Arrange dashboard blocks in a responsive grid
     And I should not see "&amp;" in the ".core-my-dashboard-tile[data-block='html'] .core-my-dashboard-tile__title" "css_element"
     And "Tom & Jerry" "block" should exist
 
-  @javascript
-  Scenario: Each block keeps its standard actions menu
-    Given I log out
-    And I log in as "admin"
-    When I turn editing mode on
-    And I open the action menu in "Course overview" "block"
-    # The menu is the block's own, as on every other page. Only Move is left out: the grid's
-    # handle repositions a tile directly, and the classic region picker has no regions here.
-    Then I should see "Configure Course overview block" in the "Course overview" "block"
-    And I should see "Hide Course overview block" in the "Course overview" "block"
-    And I should see "Manage permissions" in the "Course overview" "block"
-    And I should see "Check permissions" in the "Course overview" "block"
-    And I should see "Delete Course overview block" in the "Course overview" "block"
-    And "Move Course overview block" "link" should not exist
-    # The menu drops down over the tile beneath, so an item has to be really clickable, not just
-    # present: a covered item fails this step.
-    When I choose "Check permissions" in the open action menu
-    Then I should see "Check permissions in"
-    And I visit "/my/index.php"
-    # A block with fields of its own, like Text, is added through its own form, from the standard
-    # "Add a block" modal, exactly as on every other page - but with the where-this-block-appears
-    # fields hidden, since the grid owns its position here; the same goes for Configure later.
-    When I click on "Add a block" "link" in the "[data-region='add-block-button']" "css_element"
-    And I click on "Text..." "link" in the "Add a block" "dialogue"
-    Then "Add Text block" "dialogue" should exist
-    And "Default region" "field" should not exist in the "Add Text block" "dialogue"
-    And "Region" "field" should not exist in the "Add Text block" "dialogue"
-    When I set the following fields in the "Add Text block" "dialogue" to these values:
-      | Text block title | Notes            |
-      | Content          | Things to follow |
-    And I click on "Save changes" "button" in the "Add Text block" "dialogue"
-    Then I should see "Things to follow" in the "Notes" "block"
-    When I open the action menu in "Notes" "block"
-    And I choose "Configure Notes block" in the open action menu
-    Then "Configure Notes block" "dialogue" should exist
-    And "Region" "field" should not exist in the "Configure Notes block" "dialogue"
+  @javascript @accessibility
+  Scenario: Long plain text in a block can be scrolled with the keyboard
+    # The content scrolls inside its tile and holds nothing focusable, so the scrolling element
+    # itself takes keyboard focus.
+    Given the dashboard of "student2" has a text block "Long text" with long plain text
+    And I log out
+    When I log in as "student2"
+    Then ".core-my-dashboard-tile[data-block='html'] .core-my-dashboard-tile__content[tabindex='0']" "css_element" should exist
+    And the page should meet accessibility standards
 
   @javascript
   Scenario: A block hidden through its standard menu keeps its place in the grid

@@ -160,6 +160,72 @@ final class dashboard_test extends \advanced_testcase {
     }
 
     /**
+     * The loading placeholder holds a tile for exactly the blocks the dashboard goes on to show:
+     * not for a block the theme does not load (navigation, required by other themes), and not
+     * for a hidden block while the user is not editing.
+     */
+    public function test_get_skeleton_layout_leaves_out_blocks_that_are_not_shown(): void {
+        global $DB, $PAGE, $USER;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $USER->editing = 1;
+
+        $sitedefault = external_api::clean_returnvalue(get_dashboard::execute_returns(), get_dashboard::execute(true));
+        $this->assertGreaterThan(1, count($sitedefault['layout']));
+        $PAGE = new \moodle_page();
+        dashboard::save(true, $sitedefault['layout']);
+
+        $systemcontext = \context_system::instance();
+        $subpage = (string) $DB->get_field('my_pages', 'id', ['userid' => null, 'name' => '__default', 'private' => 1]);
+        // A hidden block on the site default.
+        $hiddenid = $sitedefault['layout'][0]['id'];
+        $DB->set_field('block_positions', 'visible', 0, ['blockinstanceid' => $hiddenid, 'contextid' => $systemcontext->id]);
+        // A block only other themes load, holding a position all the same.
+        $navigationid = $DB->insert_record('block_instances', (object) [
+            'blockname' => 'navigation',
+            'parentcontextid' => $systemcontext->id,
+            'showinsubcontexts' => 1,
+            'requiredbytheme' => 1,
+            'pagetypepattern' => '*',
+            'subpagepattern' => null,
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 0,
+            'configdata' => '',
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        $DB->insert_record('block_positions', (object) [
+            'blockinstanceid' => $navigationid,
+            'contextid' => $systemcontext->id,
+            'pagetype' => 'my-index',
+            'subpage' => $subpage,
+            'visible' => 1,
+            'region' => 'side-pre',
+            'weight' => 0,
+            'gridcolumn' => 5,
+            'gridrow' => 40,
+            'gridcolumns' => 1,
+            'gridrows' => 3,
+        ]);
+
+        set_config('forcedefaultmymoodle', 1);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $PAGE = new \moodle_page();
+        $result = external_api::clean_returnvalue(get_dashboard::execute_returns(), get_dashboard::execute(false));
+        $shown = array_column($result['layout'], 'id');
+        $this->assertNotContains($hiddenid, $shown);
+        $this->assertNotContains($navigationid, $shown);
+
+        $PAGE = new \moodle_page();
+        $skeleton = array_column(dashboard::get_skeleton_layout(false), 'id');
+        sort($shown);
+        sort($skeleton);
+        $this->assertSame($shown, $skeleton);
+    }
+
+    /**
      * Before any grid position has ever been saved, the shape isn't cheaply knowable (deriving
      * it would mean the same block instantiation and content rendering this exists to avoid), so
      * the caller is told to fall back to a generic placeholder instead of guessing.
